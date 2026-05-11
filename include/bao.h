@@ -138,17 +138,31 @@ typedef int (*bao_io_client_handler_t)(struct bao_io_client *client,
 
 /**
  * enum bao_io_op - Bao hypervisor I/O operation types
- * @BAO_IO_WRITE:   Write operation
- * @BAO_IO_READ:    Read operation
- * @BAO_IO_ASK:     Request operation information (e.g., MMIO address)
- * @BAO_IO_NOTIFY:  Notify I/O completion
+ * @BAO_IO_WRITE:          Write operation
+ * @BAO_IO_READ:           Read operation
+ * @BAO_IO_ASK:            Request operation information (e.g., MMIO address)
+ * @BAO_IO_NOTIFY:         Notify I/O completion
+ * @BAO_IO_ASK_COMPLETE:   ASK + auto-complete writes in one hypercall.
+ *                         For WRITE requests the hypervisor completes the
+ *                         request immediately and sets bit 31 in npend_req
+ *                         to signal the backend that no second hypercall is
+ *                         needed. For READ requests the behaviour is
+ *                         identical to BAO_IO_ASK.
  */
 enum bao_io_op {
 	BAO_IO_WRITE = 0,
 	BAO_IO_READ,
 	BAO_IO_ASK,
 	BAO_IO_NOTIFY,
+	BAO_IO_ASK_COMPLETE,
 };
+
+/*
+ * Bit 31 of npend_req returned by BAO_IO_ASK_COMPLETE.
+ * When set, the hypervisor already completed the write request —
+ * the backend must NOT send a second REMIO_HYP_WRITE hypercall.
+ */
+#define BAO_IO_ASK_COMPLETE_WRITE_DONE BIT(31)
 
 /**
  * struct bao_io_client - Bao I/O client

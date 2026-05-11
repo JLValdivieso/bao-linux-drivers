@@ -242,7 +242,14 @@ static int bao_io_client_kernel_thread(void* data)
             ctx.access_width = req.access_width;
             ctx.request_id = req.request_id;
 
-            if (bao_remio_hypercall(&ctx)) {
+            /*
+             * If BAO_IO_ASK_COMPLETE_WRITE_DONE is set in access_width,
+             * the hypervisor already completed this write request via
+             * BAO_IO_ASK_COMPLETE — skip the second hypercall entirely.
+             */
+            if (req.access_width & BAO_IO_ASK_COMPLETE_WRITE_DONE) {
+                /* nothing to do — hypervisor already unblocked the frontend */
+            } else if (bao_remio_hypercall(&ctx)) {
                 stop = true;
                 break;
             }

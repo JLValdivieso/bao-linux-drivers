@@ -59,7 +59,7 @@ int bao_dispatch_io(struct bao_dm* dm)
     }
 
     ctx.dm_id = dm->info.id;
-    ctx.op = BAO_IO_ASK;
+    ctx.op = BAO_IO_ASK_COMPLETE;  /* use ASK_COMPLETE to save one hypercall on writes */
     ctx.addr = 0;
     ctx.value = 0;
     ctx.request_id = 0;
@@ -70,12 +70,25 @@ int bao_dispatch_io(struct bao_dm* dm)
         return -EFAULT;
     }
 
+    /*
+     * If bit 31 of npend_req is set, the hypervisor already completed
+     * this write request via ASK_COMPLETE — the ioeventfd kernel thread
+     * must NOT send a second REMIO_HYP_WRITE hypercall.
+     * We signal this to the client by setting BAO_IO_ASK_COMPLETE_WRITE_DONE
+     * in req.access_width, which is otherwise unused by the ioeventfd handler.
+     */
     req.dm_id = ctx.dm_id;
     req.op = ctx.op;
     req.addr = ctx.addr;
     req.value = ctx.value;
-    req.access_width = ctx.access_width;
     req.request_id = ctx.request_id;
+
+    if (ctx.npend_req & BAO_IO_ASK_COMPLETE_WRITE_DONE) {
+        req.access_width = BAO_IO_ASK_COMPLETE_WRITE_DONE;
+        ctx.npend_req &= ~BAO_IO_ASK_COMPLETE_WRITE_DONE;
+    } else {
+        req.access_width = ctx.access_width;
+    }
 
     down_read(&dm->io_clients_lock);
     client = bao_io_client_find(dm, &req);
